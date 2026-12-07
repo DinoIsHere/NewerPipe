@@ -36,6 +36,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
@@ -76,6 +77,7 @@ import org.schabi.newpipe.ktx.slideUp
 import org.schabi.newpipe.local.feed.item.StreamItem
 import org.schabi.newpipe.local.feed.service.FeedLoadService
 import org.schabi.newpipe.local.subscription.SubscriptionManager
+import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.NavigationHelper
@@ -235,6 +237,38 @@ class FeedFragment : BaseStateFragment<FeedState>() {
                 .setPositiveButton(resources.getString(R.string.ok), null)
                 .show()
             return true
+        } else if (item.itemId == R.id.menu_item_feed_add_unwatched) {
+            val allItems = (0 until groupAdapter.itemCount).mapNotNull { pos ->
+                (groupAdapter.getItem(pos) as? StreamItem)?.streamWithState?.stream?.toStreamInfoItem()
+            }
+            if (allItems.isEmpty()) {
+                Toast.makeText(requireContext(), R.string.no_unwatched_items, Toast.LENGTH_SHORT).show()
+                return true
+            }
+
+            val streamEntities = allItems.map { org.schabi.newpipe.database.stream.model.StreamEntity(it) }
+
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.add_to_playlist)
+                .setItems(arrayOf(getString(R.string.add_to_playlist), getString(R.string.play_all))) { _, which ->
+                    if (which == 0) {
+                        org.schabi.newpipe.local.dialog.PlaylistDialog.createCorrespondingDialog(
+                            requireContext(),
+                            streamEntities
+                        ) { dialog ->
+                            dialog.show(childFragmentManager, "PlaylistDialog")
+                        }
+                    } else {
+                        val queue = SinglePlayQueue(allItems.toMutableList(), 0)
+                        NavigationHelper.playOnMainPlayer(
+                            requireActivity() as androidx.appcompat.app.AppCompatActivity,
+                            queue
+                        )
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return true
         } else if (item.itemId == R.id.menu_item_feed_toggle_played_items) {
             showStreamVisibilityDialog()
         }
@@ -246,13 +280,15 @@ class FeedFragment : BaseStateFragment<FeedState>() {
         val dialogItems = arrayOf(
             getString(R.string.feed_show_watched),
             getString(R.string.feed_show_partially_watched),
-            getString(R.string.feed_show_upcoming)
+            getString(R.string.feed_show_upcoming),
+            getString(R.string.feed_display_chronologically)
         )
 
         val checkedDialogItems = booleanArrayOf(
             viewModel.getShowPlayedItemsFromPreferences(),
             viewModel.getShowPartiallyPlayedItemsFromPreferences(),
-            viewModel.getShowFutureItemsFromPreferences()
+            viewModel.getShowFutureItemsFromPreferences(),
+            isDisplayChronologicallyEnabled()
         )
 
         AlertDialog.Builder(requireContext())
@@ -264,6 +300,9 @@ class FeedFragment : BaseStateFragment<FeedState>() {
                 viewModel.setSaveShowPlayedItems(checkedDialogItems[0])
                 viewModel.setSaveShowPartiallyPlayedItems(checkedDialogItems[1])
                 viewModel.setSaveShowFutureItems(checkedDialogItems[2])
+                setDisplayChronologicallyEnabled(checkedDialogItems[3])
+                // Refresh view order immediately
+                viewModel.stateLiveData.value?.let(::handleResult)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -276,6 +315,17 @@ class FeedFragment : BaseStateFragment<FeedState>() {
             (activity?.supportActionBar?.subtitle == groupName)
         ) {
             activity?.supportActionBar?.subtitle = null
+        }
+    }
+
+    private fun isDisplayChronologicallyEnabled(): Boolean {
+        return PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .getBoolean(getString(R.string.feed_display_chronologically_key), false)
+    }
+
+    private fun setDisplayChronologicallyEnabled(enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+            putBoolean(getString(R.string.feed_display_chronologically_key), enabled)
         }
     }
 

@@ -44,14 +44,25 @@ class FeedDatabaseManager(context: Context) {
         groupId: Long,
         includePlayedStreams: Boolean,
         includePartiallyPlayedStreams: Boolean,
-        includeFutureStreams: Boolean
+        includeFutureStreams: Boolean,
+        chronologically: Boolean
     ): Maybe<List<StreamWithState>> {
-        return feedTable.getStreams(
-            groupId,
-            includePlayedStreams,
-            includePartiallyPlayedStreams,
-            if (includeFutureStreams) null else OffsetDateTime.now()
-        )
+        val uploadDateBefore = if (includeFutureStreams) null else OffsetDateTime.now()
+        return if (chronologically) {
+            feedTable.getStreamsChronologically(
+                groupId,
+                includePlayedStreams,
+                includePartiallyPlayedStreams,
+                uploadDateBefore
+            )
+        } else {
+            feedTable.getStreams(
+                groupId,
+                includePlayedStreams,
+                includePartiallyPlayedStreams,
+                uploadDateBefore
+            )
+        }
     }
 
     fun outdatedSubscriptions(outdatedThreshold: OffsetDateTime) = feedTable.getAllOutdated(outdatedThreshold)

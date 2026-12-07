@@ -81,7 +81,17 @@ class FeedViewModel(
         .map { (event, showPlayedItems, showPartiallyPlayedItems, showFutureItems, notLoadedCount, oldestUpdate) ->
             val streamItems = if (event is SuccessResultEvent || event is IdleEvent) {
                 feedDatabaseManager
-                    .getStreams(groupId, showPlayedItems, showPartiallyPlayedItems, showFutureItems)
+                    .getStreams(
+                        groupId,
+                        showPlayedItems,
+                        showPartiallyPlayedItems,
+                        showFutureItems,
+                        PreferenceManager.getDefaultSharedPreferences(application)
+                            .getBoolean(
+                                application.getString(R.string.feed_display_chronologically_key),
+                                false
+                            )
+                    )
                     .blockingGet(arrayListOf())
             } else {
                 arrayListOf()
