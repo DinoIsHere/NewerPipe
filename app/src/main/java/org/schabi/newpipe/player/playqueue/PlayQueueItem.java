@@ -4,12 +4,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.extractor.Image;
+import org.schabi.newpipe.extractor.localization.DateWrapper;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.util.ExtractorHelper;
 
 import java.io.Serializable;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import io.reactivex.rxjava3.core.Single;
@@ -33,6 +35,9 @@ public class PlayQueueItem implements Serializable {
     @NonNull
     private final StreamType streamType;
 
+    @Nullable
+    private final OffsetDateTime uploadDate;
+
     private boolean isAutoQueued;
 
     private long recoveryPosition;
@@ -41,7 +46,7 @@ public class PlayQueueItem implements Serializable {
     public PlayQueueItem(@NonNull final StreamInfo info) {
         this(info.getName(), info.getUrl(), info.getServiceId(), info.getDuration(),
                 info.getThumbnails(), info.getUploaderName(),
-                info.getUploaderUrl(), info.getStreamType());
+                info.getUploaderUrl(), info.getStreamType(), info.getUploadDate());
 
         if (info.getStartPosition() > 0) {
             setRecoveryPosition(info.getStartPosition() * 1000);
@@ -51,14 +56,15 @@ public class PlayQueueItem implements Serializable {
     PlayQueueItem(@NonNull final StreamInfoItem item) {
         this(item.getName(), item.getUrl(), item.getServiceId(), item.getDuration(),
                 item.getThumbnails(), item.getUploaderName(),
-                item.getUploaderUrl(), item.getStreamType());
+                item.getUploaderUrl(), item.getStreamType(), item.getUploadDate());
     }
 
     @SuppressWarnings("ParameterNumber")
     private PlayQueueItem(@Nullable final String name, @Nullable final String url,
                           final int serviceId, final long duration,
                           final List<Image> thumbnails, @Nullable final String uploader,
-                          final String uploaderUrl, @NonNull final StreamType streamType) {
+                          final String uploaderUrl, @NonNull final StreamType streamType,
+                          @Nullable final DateWrapper uploadDate) {
         this.title = name != null ? name : EMPTY_STRING;
         this.url = url != null ? url : EMPTY_STRING;
         this.serviceId = serviceId;
@@ -67,6 +73,7 @@ public class PlayQueueItem implements Serializable {
         this.uploader = uploader != null ? uploader : EMPTY_STRING;
         this.uploaderUrl = uploaderUrl;
         this.streamType = streamType;
+        this.uploadDate = uploadDate != null ? uploadDate.offsetDateTime() : null;
 
         this.recoveryPosition = RECOVERY_UNSET;
     }
@@ -117,6 +124,16 @@ public class PlayQueueItem implements Serializable {
 
     public String getUploaderUrl() {
         return uploaderUrl;
+    }
+
+    /**
+     * Returns the upload date of this stream, used to order chronological queues.
+     *
+     * @return the upload date, or {@code null} if it is unknown (e.g. for some live streams)
+     */
+    @Nullable
+    public OffsetDateTime getUploadDate() {
+        return uploadDate;
     }
 
     @NonNull
