@@ -30,17 +30,21 @@ abstract class AbstractInfoPlayQueue<T extends ListInfo<? extends InfoItem>>
     private transient Disposable fetchReactor;
 
     protected AbstractInfoPlayQueue(final T info) {
-        this(info, 0);
+        this(info, 0, false);
     }
 
     protected AbstractInfoPlayQueue(final T info, final int index) {
+        this(info, index, false);
+    }
+
+    protected AbstractInfoPlayQueue(final T info, final int index, final boolean reversed) {
         this(info.getServiceId(), info.getUrl(), info.getNextPage(),
                 info.getRelatedItems()
                         .stream()
                         .filter(StreamInfoItem.class::isInstance)
                         .map(StreamInfoItem.class::cast)
                         .collect(Collectors.toList()),
-                index);
+                index, reversed);
     }
 
     protected AbstractInfoPlayQueue(final int serviceId,
@@ -48,11 +52,21 @@ abstract class AbstractInfoPlayQueue<T extends ListInfo<? extends InfoItem>>
                                     final Page nextPage,
                                     final List<StreamInfoItem> streams,
                                     final int index) {
-        super(index, extractListItems(streams));
+        this(serviceId, url, nextPage, streams, index, false);
+    }
+
+    protected AbstractInfoPlayQueue(final int serviceId,
+                                    final String url,
+                                    final Page nextPage,
+                                    final List<StreamInfoItem> streams,
+                                    final int index,
+                                    final boolean reversed) {
+        super(index, extractListItems(streams), reversed);
 
         this.baseUrl = url;
         this.nextPage = nextPage;
         this.serviceId = serviceId;
+        this.reversed = reversed;
 
         this.isInitial = streams.isEmpty();
         this.isComplete = !isInitial && !Page.isValid(nextPage);
@@ -85,11 +99,16 @@ abstract class AbstractInfoPlayQueue<T extends ListInfo<? extends InfoItem>>
                 }
                 nextPage = result.getNextPage();
 
-                append(extractListItems(result.getRelatedItems()
+                final List<StreamInfoItem> pageItems = result.getRelatedItems()
                         .stream()
                         .filter(StreamInfoItem.class::isInstance)
                         .map(StreamInfoItem.class::cast)
-                        .collect(Collectors.toList())));
+                        .collect(Collectors.toList());
+                final List<PlayQueueItem> toAppend = extractListItems(pageItems);
+                if (isReversed()) {
+                    toAppend.sort(uploadDateComparator());
+                }
+                append(toAppend);
 
                 fetchReactor.dispose();
                 fetchReactor = null;
@@ -124,11 +143,16 @@ abstract class AbstractInfoPlayQueue<T extends ListInfo<? extends InfoItem>>
                 }
                 nextPage = result.getNextPage();
 
-                append(extractListItems(result.getItems()
+                final List<StreamInfoItem> pageItems2 = result.getItems()
                         .stream()
                         .filter(StreamInfoItem.class::isInstance)
                         .map(StreamInfoItem.class::cast)
-                        .collect(Collectors.toList())));
+                        .collect(Collectors.toList());
+                final List<PlayQueueItem> toAppend2 = extractListItems(pageItems2);
+                if (isReversed()) {
+                    toAppend2.sort(uploadDateComparator());
+                }
+                append(toAppend2);
 
                 fetchReactor.dispose();
                 fetchReactor = null;
