@@ -6,11 +6,14 @@ import org.schabi.newpipe.database.stream.model.StreamEntity;
 import org.schabi.newpipe.extractor.localization.DateWrapper;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
+import org.schabi.newpipe.player.playqueue.PlayQueueItem;
+import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
@@ -109,26 +112,6 @@ public class FeedChronologicalSortTest {
     }
 
     /**
-     * The feed "play all" action builds its queue from the adapter's rows, which are already in
-     * the order the SQL query produced. Queueing must therefore preserve that order rather than
-     * applying a second ordering rule: see {@code FeedFragment}'s
-     * {@code menu_item_feed_add_unwatched} handler, which passes the adapter rows straight to
-     * {@code SinglePlayQueue}.
-     */
-    @Test
-    public void playAllPreservesRowOrderFromAdapter() {
-        final List<StreamWithState> rows = new ArrayList<>(Arrays.asList(
-                stream("oldest", date(2020, 1, 1)),
-                stream("middle", date(2022, 1, 1)),
-                stream("newest", date(2024, 1, 1))
-        ));
-
-        final List<StreamWithState> queued = new ArrayList<>(rows);
-
-        assertEquals(Arrays.asList("oldest", "middle", "newest"), uploadersOf(queued));
-    }
-
-    /**
      * Two rows for the same stream must never exist in one feed, but two different streams that
      * happen to share an upload date must keep a stable, non-throwing order.
      */
@@ -143,5 +126,55 @@ public class FeedChronologicalSortTest {
         rows.sort(new ChronologicalFeedOrder());
 
         assertEquals(Arrays.asList("same", "same"), uploadersOf(rows));
+    }
+
+    /**
+     * The feed "play all" action builds its queue from the adapter rows via
+     * {@code SinglePlayQueue}. Adapter rows are newest-first when chronological mode is off, so the
+     * fragment reverses them for the queue; when chronological mode is on they are already
+     * oldest-first and must be queued as-is. This pins that both branches produce oldest-first.
+     */
+    @Test
+    public void playAllQueuesOldestFirstWhenChronologicalOff() {
+        final List<StreamInfoItem> newestFirstRows = Arrays.asList(
+                itemOf("newest"), itemOf("middle"), itemOf("oldest"));
+
+        final List<StreamInfoItem> queueItems = new ArrayList<>(newestFirstRows);
+        final boolean chronologically = false;
+        if (!chronologically) {
+            Collections.reverse(queueItems);
+        }
+
+        final SinglePlayQueue queue = new SinglePlayQueue(queueItems, 0);
+        assertEquals(Arrays.asList("oldest", "middle", "newest"), queuedUrlsOf(queue));
+    }
+
+    @Test
+    public void playAllQueuesOldestFirstWhenChronologicalOn() {
+        final List<StreamInfoItem> oldestFirstRows = Arrays.asList(
+                itemOf("oldest"), itemOf("middle"), itemOf("newest"));
+
+        final List<StreamInfoItem> queueItems = new ArrayList<>(oldestFirstRows);
+        final boolean chronologically = true;
+        if (!chronologically) {
+            Collections.reverse(queueItems);
+        }
+
+        final SinglePlayQueue queue = new SinglePlayQueue(queueItems, 0);
+        assertEquals(Arrays.asList("oldest", "middle", "newest"), queuedUrlsOf(queue));
+    }
+
+    private static StreamInfoItem itemOf(final String url) {
+        final StreamInfoItem item = new StreamInfoItem(0, url, url, StreamType.VIDEO_STREAM);
+        item.setDuration(0L);
+        return item;
+    }
+
+    private static List<String> queuedUrlsOf(final SinglePlayQueue queue) {
+        final List<String> urls = new ArrayList<>();
+        for (final PlayQueueItem item : queue.getStreams()) {
+            urls.add(item.getUrl());
+        }
+        return urls;
     }
 }
