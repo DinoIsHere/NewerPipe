@@ -4,6 +4,12 @@
     tools:context=".player.PlayQueueActivity">
 
     <item
+        android:id="@+id/action_reverse_queue"
+        android:title="@string/play_queue_reverse_order_title"
+        android:visible="true"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_append_playlist"
         android:icon="@drawable/ic_playlist_add"
         android:title="@string/add_to_playlist"
