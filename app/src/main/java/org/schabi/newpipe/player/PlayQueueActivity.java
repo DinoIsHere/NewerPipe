@@ -134,6 +134,11 @@ public final class PlayQueueActivity extends AppCompatActivity
         } else if (itemId == R.id.action_settings) {
             NavigationHelper.openSettings(this);
             return true;
+        } else if (itemId == R.id.action_reverse_queue) {
+            if (player != null && player.getPlayQueue() != null) {
+                player.getPlayQueue().reverse();
+            }
+            return true;
         } else if (itemId == R.id.action_append_playlist) {
             PlaylistDialog.showForPlayQueue(player, getSupportFragmentManager());
             return true;
@@ -367,6 +372,11 @@ public final class PlayQueueActivity extends AppCompatActivity
     }
 
     private void updateQueueTime(final int currentProgress) {
+        // the queue total duration view may be missing from some layout variants
+        if (queueControlBinding.queueTotalDuration == null) {
+            return;
+        }
+
         if (player == null || player.getPlayQueue() == null) {
             queueControlBinding.queueTotalDuration.setVisibility(View.GONE);
             return;
