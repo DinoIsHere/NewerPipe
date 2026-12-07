@@ -25,7 +25,12 @@ public final class SinglePlayQueue extends PlayQueue {
     }
 
     public SinglePlayQueue(@NonNull final List<StreamInfoItem> items, final int index) {
-        super(index, playQueueItemsOf(items));
+        this(items, index, false);
+    }
+
+    public SinglePlayQueue(@NonNull final List<StreamInfoItem> items, final int index,
+                           final boolean reversed) {
+        super(index, playQueueItemsOf(items), reversed);
     }
 
     private static List<PlayQueueItem> playQueueItemsOf(@NonNull final List<StreamInfoItem> items) {
