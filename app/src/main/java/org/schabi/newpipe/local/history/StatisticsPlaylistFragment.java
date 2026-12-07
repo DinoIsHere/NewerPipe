@@ -381,7 +381,8 @@ public class StatisticsPlaylistFragment
                 streamInfoItems.add(((StreamStatisticsEntry) item).toStreamInfoItem());
             }
         }
-        return new SinglePlayQueue(streamInfoItems, index);
+        final boolean reversed = PlayButtonHelper.isReverseQueueOrderEnabled(getContext());
+        return new SinglePlayQueue(streamInfoItems, index, reversed);
     }
 
     private void displaySortMode(final StatisticSortMode mode) {

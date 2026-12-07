@@ -93,4 +93,14 @@ object PlayButtonHelper {
         return PreferenceManager.getDefaultSharedPreferences(context)
             .getBoolean(context.getString(R.string.show_hold_to_append_key), true)
     }
+
+    /**
+     * Whether streams should be enqueued in chronological (oldest first) order.
+     */
+    @JvmStatic
+    fun isReverseQueueOrderEnabled(context: Context?): Boolean {
+        if (context == null) return false
+        return PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(context.getString(R.string.play_queue_reverse_order_key), false)
+    }
 }

@@ -164,7 +164,8 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
                 .map(StreamInfoItem.class::cast)
                 .collect(Collectors.toList());
 
+        final boolean reversed = PlayButtonHelper.isReverseQueueOrderEnabled(getContext());
         return new ChannelTabPlayQueue(currentInfo.getServiceId(), tabHandler,
-                currentInfo.getNextPage(), streamItems, 0);
+                currentInfo.getNextPage(), streamItems, 0, reversed);
     }
 }

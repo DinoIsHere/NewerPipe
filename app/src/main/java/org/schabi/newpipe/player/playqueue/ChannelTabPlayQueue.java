@@ -22,13 +22,22 @@ public final class ChannelTabPlayQueue extends AbstractInfoPlayQueue<ChannelTabI
                                final Page nextPage,
                                final List<StreamInfoItem> streams,
                                final int index) {
-        super(serviceId, linkHandler.getUrl(), nextPage, streams, index);
+        this(serviceId, linkHandler, nextPage, streams, index, false);
+    }
+
+    public ChannelTabPlayQueue(final int serviceId,
+                               final ListLinkHandler linkHandler,
+                               final Page nextPage,
+                               final List<StreamInfoItem> streams,
+                               final int index,
+                               final boolean reversed) {
+        super(serviceId, linkHandler.getUrl(), nextPage, streams, index, reversed);
         this.linkHandler = linkHandler;
     }
 
     public ChannelTabPlayQueue(final int serviceId,
                                final ListLinkHandler linkHandler) {
-        this(serviceId, linkHandler, null, Collections.emptyList(), 0);
+        this(serviceId, linkHandler, null, Collections.emptyList(), 0, false);
     }
 
     @Override

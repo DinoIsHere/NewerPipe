@@ -376,12 +376,14 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
                 infoItems.add((StreamInfoItem) i);
             }
         }
+        final boolean reversed = PlayButtonHelper.isReverseQueueOrderEnabled(getContext());
         return new PlaylistPlayQueue(
                 currentInfo.getServiceId(),
                 currentInfo.getUrl(),
                 currentInfo.getNextPage(),
                 infoItems,
-                index
+                index,
+                reversed
         );
     }
 

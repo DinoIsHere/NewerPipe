@@ -32,6 +32,7 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 import org.schabi.newpipe.util.ChannelTabHelper
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.NavigationHelper
+import org.schabi.newpipe.util.PlayButtonHelper
 
 /**
  * This class is used to cleanly separate the Service implementation (in
@@ -127,7 +128,7 @@ class MediaBrowserPlaybackPreparer(
     //region Building play queues from playlists and history
     private fun extractLocalPlayQueue(playlistId: Long, index: Int): Single<PlayQueue> {
         return LocalPlaylistManager(database).getPlaylistStreams(playlistId).firstOrError()
-            .map { items -> SinglePlayQueue(items.map { it.toStreamInfoItem() }, index) }
+            .map { items -> SinglePlayQueue(items.map { it.toStreamInfoItem() }, index, PlayButtonHelper.isReverseQueueOrderEnabled(context)) }
     }
 
     private fun extractRemotePlayQueue(playlistId: Long, index: Int): Single<PlayQueue> {
@@ -135,7 +136,7 @@ class MediaBrowserPlaybackPreparer(
             .flatMap { ExtractorHelper.getPlaylistInfo(it.serviceId, it.url, false) }
             // ignore info.errors, i.e. ignore errors about specific items, since there would
             // be no way to show the error properly in Android Auto anyway
-            .map { info -> PlaylistPlayQueue(info, index) }
+            .map { info -> PlaylistPlayQueue(info, index, PlayButtonHelper.isReverseQueueOrderEnabled(context)) }
     }
 
     private fun extractPlayQueueFromMediaId(mediaId: String): Single<PlayQueue> {

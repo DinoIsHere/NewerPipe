@@ -773,7 +773,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                 streamInfoItems.add(((PlaylistStreamEntry) item).toStreamInfoItem());
             }
         }
-        return new SinglePlayQueue(streamInfoItems, index);
+        final boolean reversed = PlayButtonHelper.isReverseQueueOrderEnabled(getContext());
+        return new SinglePlayQueue(streamInfoItems, index, reversed);
     }
 
     /**
