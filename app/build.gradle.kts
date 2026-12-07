@@ -40,8 +40,8 @@ configure<ApplicationExtension> {
     namespace = NEWPIPE_APPLICATION_ID_OLD
 
     defaultConfig {
-        applicationId = NEWPIPE_APPLICATION_ID_OLD
-        resValue("string", "app_name", "NewPipe")
+        applicationId = "com.gnomic.newerpipe"
+        resValue("string", "app_name", "NewerPipe")
         minSdk {
             version = release(NEWPIPE_VERSION_SDK_MIN)
         }
@@ -72,6 +72,7 @@ configure<ApplicationExtension> {
         }
 
         release {
+            signingConfig = signingConfigs.getByName("debug")
             System.getProperty("packageSuffix")?.let { suffix ->
                 applicationIdSuffix = suffix
                 resValue("string", "app_name", "NewPipe $suffix")
