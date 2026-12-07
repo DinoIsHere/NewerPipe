@@ -36,6 +36,21 @@ public class PlayQueueTest {
         };
     }
 
+    static PlayQueue makePlayQueue(final int index, final List<PlayQueueItem> streams,
+                                   final boolean reversed) {
+        return new PlayQueue(index, streams, reversed) {
+            @Override
+            public boolean isComplete() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void fetch() {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
     static PlayQueueItem makeItemWithUrl(final String url) {
         final StreamInfoItem infoItem = new StreamInfoItem(
                 0, url, "", StreamType.VIDEO_STREAM

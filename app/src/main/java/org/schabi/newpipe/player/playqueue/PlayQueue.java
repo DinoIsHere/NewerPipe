@@ -16,6 +16,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.SelectEvent;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -45,18 +46,31 @@ public abstract class PlayQueue implements Serializable {
     private List<PlayQueueItem> backup;
     private List<PlayQueueItem> streams;
 
+    /**
+     * Whether this queue is meant to be played in chronological (oldest first) order.
+     * Paged queues use this to sort each fetched page before appending it.
+     */
+    boolean reversed = false;
+
     private transient PublishSubject<PlayQueueEvent> eventBroadcast;
     private transient Flowable<PlayQueueEvent> broadcastReceiver;
     private transient boolean disposed = false;
 
     PlayQueue(final int index, final List<PlayQueueItem> startWith) {
+        this(index, startWith, false);
+    }
+
+    PlayQueue(final int index, final List<PlayQueueItem> startWith, final boolean reversed) {
+        this.reversed = reversed;
         streams = new ArrayList<>(startWith);
 
-        if (streams.size() > index) {
-            history.add(streams.get(index));
-        }
+        final int boundedIndex = streams.isEmpty()
+                ? 0 : Math.max(0, Math.min(index, streams.size() - 1));
+        queueIndex = new AtomicInteger(boundedIndex);
 
-        queueIndex = new AtomicInteger(index);
+        if (!streams.isEmpty()) {
+            history.add(streams.get(boundedIndex));
+        }
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -218,6 +232,60 @@ public abstract class PlayQueue implements Serializable {
      */
     public boolean isShuffled() {
         return backup != null;
+    }
+
+    /**
+     * Determines if the current play queue is reversed (oldest first).
+     *
+     * @return whether the play queue is reversed
+     */
+    public boolean isReversed() {
+        return reversed;
+    }
+
+    /**
+     * Orders items chronologically by upload date, oldest first, with undated items last.
+     * Ties are broken by title so that the order is stable and deterministic.
+     *
+     * @return the chronological comparator
+     */
+    public static Comparator<PlayQueueItem> uploadDateComparator() {
+        return Comparator.comparing(
+                        PlayQueueItem::getUploadDate,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(PlayQueueItem::getTitle);
+    }
+
+    /**
+     * Reverses the current play queue in place, toggling the reversed state.
+     * <p>
+     * The currently playing item stays the currently playing item (its index is
+     * mirrored). Will emit a {@link ReorderEvent}.
+     * </p>
+     */
+    public synchronized void reverse() {
+        if (streams.isEmpty()) {
+            reversed = !reversed;
+            return;
+        }
+
+        final int oldIndex = getIndex();
+        final PlayQueueItem currentItem = getItem();
+
+        Collections.reverse(streams);
+        if (backup != null) {
+            Collections.reverse(backup);
+        }
+
+        int newIndex = currentItem == null ? 0 : streams.indexOf(currentItem);
+        if (newIndex < 0) {
+            newIndex = 0;
+        }
+        queueIndex.set(newIndex);
+
+        reversed = !reversed;
+
+        broadcast(new ReorderEvent(oldIndex, newIndex));
     }
 
     /**
