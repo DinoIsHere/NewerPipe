@@ -182,7 +182,40 @@ class FeedLoadManager(private val context: Context) {
                         val feedInfo = FeedInfo.getInfo(feedExtractor)
                         errors.addAll(feedInfo.errors)
                         originalInfo = feedInfo
-                        streams = feedInfo.relatedItems
+
+                        fun pageHasKnownOrTooOld(items: List<*>): Boolean {
+                            return items.filterIsInstance<StreamInfoItem>().any { stream ->
+                                feedDatabaseManager.doesStreamExist(stream) ||
+                                    (
+                                        stream.uploadDate != null &&
+                                            stream.uploadDate!!.offsetDateTime().isBefore(
+                                                FeedDatabaseManager.FEED_OLDEST_ALLOWED_DATE
+                                            )
+                                        )
+                            }
+                        }
+
+                        val collected = ArrayList(feedInfo.relatedItems)
+                        var nextPage = feedInfo.nextPage
+                        if (!pageHasKnownOrTooOld(feedInfo.relatedItems)) {
+                            var pageGuard = 0
+                            while (nextPage != null && pageGuard < 100) {
+                                pageGuard++
+                                val infoItemsPage = try {
+                                    feedExtractor.getPage(nextPage)
+                                } catch (t: Throwable) {
+                                    errors.add(t)
+                                    break
+                                }
+                                errors.addAll(infoItemsPage.errors)
+                                val pageItems = infoItemsPage.items
+                                if (pageItems.isEmpty()) break
+                                collected.addAll(pageItems)
+                                nextPage = infoItemsPage.nextPage
+                                if (pageHasKnownOrTooOld(pageItems)) break
+                            }
+                        }
+                        streams = collected
                     }
             }
 
@@ -218,21 +251,44 @@ class FeedLoadManager(private val context: Context) {
                     }
                     .flatMap { (channelTabInfo, linkHandler) ->
                         errors.addAll(channelTabInfo.errors)
-                        if (channelTabInfo.relatedItems.isEmpty() &&
-                            channelTabInfo.nextPage != null
-                        ) {
-                            val infoItemsPage = getMoreChannelTabItems(
-                                subscriptionEntity.serviceId,
-                                linkHandler,
-                                channelTabInfo.nextPage
-                            )
-                                .blockingGet()
+                        val collected = ArrayList(channelTabInfo.relatedItems)
 
-                            errors.addAll(infoItemsPage.errors)
-                            return@flatMap infoItemsPage.items
-                        } else {
-                            return@flatMap channelTabInfo.relatedItems
+                        fun pageHasKnownOrTooOld(items: List<*>): Boolean {
+                            return items.filterIsInstance<StreamInfoItem>().any { stream ->
+                                feedDatabaseManager.doesStreamExist(stream) ||
+                                    (
+                                        stream.uploadDate != null &&
+                                            stream.uploadDate!!.offsetDateTime().isBefore(
+                                                FeedDatabaseManager.FEED_OLDEST_ALLOWED_DATE
+                                            )
+                                        )
+                            }
                         }
+
+                        var nextPage = channelTabInfo.nextPage
+                        if (!pageHasKnownOrTooOld(channelTabInfo.relatedItems)) {
+                            var pageGuard = 0
+                            while (nextPage != null && pageGuard < 100) {
+                                pageGuard++
+                                val infoItemsPage = try {
+                                    getMoreChannelTabItems(
+                                        subscriptionEntity.serviceId,
+                                        linkHandler,
+                                        nextPage
+                                    ).blockingGet()
+                                } catch (t: Throwable) {
+                                    errors.add(t)
+                                    break
+                                }
+                                errors.addAll(infoItemsPage.errors)
+                                val pageItems = infoItemsPage.items
+                                if (pageItems.isEmpty()) break
+                                collected.addAll(pageItems)
+                                nextPage = infoItemsPage.nextPage
+                                if (pageHasKnownOrTooOld(pageItems)) break
+                            }
+                        }
+                        collected
                     }
                     .filterIsInstance<StreamInfoItem>()
             }
@@ -240,7 +296,7 @@ class FeedLoadManager(private val context: Context) {
             return Notification.createOnNext(
                 FeedUpdateInfo(
                     subscriptionEntity,
-                    originalInfo!!,
+                    originalInfo,
                     streams!!,
                     errors
                 )

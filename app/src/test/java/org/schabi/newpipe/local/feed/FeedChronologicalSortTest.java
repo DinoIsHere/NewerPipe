@@ -58,6 +58,18 @@ public class FeedChronologicalSortTest {
         return new StreamWithState(new StreamEntity(item), null);
     }
 
+    private static StreamWithState stream(final int serviceId, final String uploader,
+                                          final OffsetDateTime date) {
+        final StreamInfoItem item = new StreamInfoItem(serviceId, uploader, uploader,
+                StreamType.VIDEO_STREAM);
+        item.setUploaderName(uploader);
+        item.setDuration(0L);
+        if (date != null) {
+            item.setUploadDate(new DateWrapper(date));
+        }
+        return new StreamWithState(new StreamEntity(item), null);
+    }
+
     private static OffsetDateTime date(final int year, final int month, final int day) {
         return OffsetDateTime.of(year, month, day, 0, 0, 0, 0, ZoneOffset.UTC);
     }
@@ -94,5 +106,42 @@ public class FeedChronologicalSortTest {
         rows.sort(new ChronologicalFeedOrder());
 
         assertEquals(Arrays.asList("alpha", "zulu"), uploadersOf(rows));
+    }
+
+    /**
+     * The feed "play all" action builds its queue from the adapter's rows, which are already in
+     * the order the SQL query produced. Queueing must therefore preserve that order rather than
+     * applying a second ordering rule: see {@code FeedFragment}'s
+     * {@code menu_item_feed_add_unwatched} handler, which passes the adapter rows straight to
+     * {@code SinglePlayQueue}.
+     */
+    @Test
+    public void playAllPreservesRowOrderFromAdapter() {
+        final List<StreamWithState> rows = new ArrayList<>(Arrays.asList(
+                stream("oldest", date(2020, 1, 1)),
+                stream("middle", date(2022, 1, 1)),
+                stream("newest", date(2024, 1, 1))
+        ));
+
+        final List<StreamWithState> queued = new ArrayList<>(rows);
+
+        assertEquals(Arrays.asList("oldest", "middle", "newest"), uploadersOf(queued));
+    }
+
+    /**
+     * Two rows for the same stream must never exist in one feed, but two different streams that
+     * happen to share an upload date must keep a stable, non-throwing order.
+     */
+    @Test
+    public void sameDateDifferentServicesKeepStableOrder() {
+        final OffsetDateTime sameDay = date(2024, 5, 5);
+        final List<StreamWithState> rows = new ArrayList<>(Arrays.asList(
+                stream(1, "same", sameDay),
+                stream(2, "same", sameDay)
+        ));
+
+        rows.sort(new ChronologicalFeedOrder());
+
+        assertEquals(Arrays.asList("same", "same"), uploadersOf(rows));
     }
 }

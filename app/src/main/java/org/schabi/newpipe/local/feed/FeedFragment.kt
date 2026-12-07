@@ -259,7 +259,14 @@ class FeedFragment : BaseStateFragment<FeedState>() {
                             dialog.show(childFragmentManager, "PlaylistDialog")
                         }
                     } else {
-                        val queue = SinglePlayQueue(allItems.toMutableList(), 0)
+                        val queueItems = allItems.toMutableList()
+                        // The adapter rows follow the feed's SQL order: newest first when
+                        // chronological mode is off, oldest first when it is on. Queueing always
+                        // plays oldest-first, matching the pre-existing behaviour.
+                        if (!isDisplayChronologicallyEnabled()) {
+                            queueItems.reverse()
+                        }
+                        val queue = SinglePlayQueue(queueItems, 0)
                         NavigationHelper.playOnMainPlayer(
                             requireActivity() as androidx.appcompat.app.AppCompatActivity,
                             queue
@@ -288,7 +295,7 @@ class FeedFragment : BaseStateFragment<FeedState>() {
             viewModel.getShowPlayedItemsFromPreferences(),
             viewModel.getShowPartiallyPlayedItemsFromPreferences(),
             viewModel.getShowFutureItemsFromPreferences(),
-            isDisplayChronologicallyEnabled()
+            viewModel.getDisplayChronologicallyFromPreferences()
         )
 
         AlertDialog.Builder(requireContext())
@@ -300,9 +307,9 @@ class FeedFragment : BaseStateFragment<FeedState>() {
                 viewModel.setSaveShowPlayedItems(checkedDialogItems[0])
                 viewModel.setSaveShowPartiallyPlayedItems(checkedDialogItems[1])
                 viewModel.setSaveShowFutureItems(checkedDialogItems[2])
-                setDisplayChronologicallyEnabled(checkedDialogItems[3])
-                // Refresh view order immediately
-                viewModel.stateLiveData.value?.let(::handleResult)
+                // Pushing the value through the view model re-queries the database with the new
+                // ORDER BY, so the list is rebuilt rather than re-rendered from stale rows.
+                viewModel.setSaveDisplayChronologically(checkedDialogItems[3])
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -321,12 +328,6 @@ class FeedFragment : BaseStateFragment<FeedState>() {
     private fun isDisplayChronologicallyEnabled(): Boolean {
         return PreferenceManager.getDefaultSharedPreferences(requireContext())
             .getBoolean(getString(R.string.feed_display_chronologically_key), false)
-    }
-
-    private fun setDisplayChronologicallyEnabled(enabled: Boolean) {
-        PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
-            putBoolean(getString(R.string.feed_display_chronologically_key), enabled)
-        }
     }
 
     override fun onDestroy() {
